@@ -906,9 +906,9 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "esphome", specifier = ">=2026.9.1" },
-    { name = "prek", specifier = ">=0.5.5" },
-    { name = "ruff", specifier = ">=0.16.10" },
+    { name = "esphome", specifier = ">=2026.10.2" },
+    { name = "prek", specifier = ">=0.5.11" },
+    { name = "ruff", specifier = ">=0.17.6" },
 ]
 
 [[package]]

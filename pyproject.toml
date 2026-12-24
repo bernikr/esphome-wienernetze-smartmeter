@@ -25,6 +25,6 @@ ignore = [
 [dependency-groups]
 dev = [
   "ruff>=0.17.6",
-  "esphome>=2026.11.1",
+  "esphome>=2026.10.2",
   "prek>=0.5.11",
 ]
