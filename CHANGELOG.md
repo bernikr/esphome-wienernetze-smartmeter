@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+---
+
+## [2.1.4] - 2026-12-24
+
 ### Fixed
 - Support PSA Crypto API for ESP-IDF 6 / mbedTLS 4 ([#25](https://github.com/bernikr/esphome-wienernetze-smartmeter/pull/25)).
 
