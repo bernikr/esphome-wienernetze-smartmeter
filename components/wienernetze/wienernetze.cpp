@@ -92,8 +92,8 @@ void decrypt(const uint8_t key[16], const uint8_t iv[16], uint8_t* data,
     status = psa_cipher_update(&op, data, data_len, data, data_len, &out_len);
   }
   if (status == PSA_SUCCESS) {
-    status = psa_cipher_finish(
-        &op, data + out_len, data_len - out_len, &finish_len);
+    status =
+        psa_cipher_finish(&op, data + out_len, data_len - out_len, &finish_len);
   }
   if (status != PSA_SUCCESS) {
     psa_cipher_abort(&op);
