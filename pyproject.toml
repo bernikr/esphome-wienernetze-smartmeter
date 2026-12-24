@@ -25,6 +25,11 @@ ignore = [
 [dependency-groups]
 dev = [
   "ruff>=0.17.6",
-  "esphome>=2026.10.2",
+  "esphome>=2026.12.2",
   "prek>=0.5.11",
+]
+
+[tool.uv]
+environments = [
+  "sys_platform != 'darwin' or platform_machine != 'x86_64'",
 ]
