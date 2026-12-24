@@ -8,10 +8,14 @@
 #include "esphome/components/text_sensor/text_sensor.h"
 
 #ifdef USE_ESP_IDF
-  #ifndef MBEDTLS_CONFIG_FILE
-    #define MBEDTLS_CONFIG_FILE "mbedtls/esp_config.h"
+  #if __has_include(<mbedtls/aes.h>)
+    #ifndef MBEDTLS_CONFIG_FILE
+      #define MBEDTLS_CONFIG_FILE "mbedtls/esp_config.h"
+    #endif
+    #include <mbedtls/aes.h>
+  #else
+    #include <psa/crypto.h>
   #endif
-  #include <mbedtls/aes.h>
 #else
   #include <bearssl/bearssl.h>
 #endif
@@ -44,7 +48,8 @@ uint32_t read_uint32(const uint8_t* bytes) {
 void decrypt(const uint8_t key[16], const uint8_t iv[16], uint8_t* data,
     size_t data_len) {
 #ifdef USE_ESP_IDF
-  // ESP-IDF: use mbedTLS AES-128-CTR Decryption
+  #if __has_include(<mbedtls/aes.h>)
+  // ESP-IDF < 6: use legacy mbedTLS AES-128-CTR decryption
   mbedtls_aes_context aes_ctx;
   mbedtls_aes_init(&aes_ctx);
   mbedtls_aes_setkey_enc(&aes_ctx, key, 128);
@@ -55,6 +60,47 @@ void decrypt(const uint8_t key[16], const uint8_t iv[16], uint8_t* data,
   mbedtls_aes_crypt_ctr(
       &aes_ctx, data_len, &nc_off, nonce_counter, stream_block, data, data);
   mbedtls_aes_free(&aes_ctx);
+  #else
+  // ESP-IDF >= 6 (mbedTLS 4): use PSA Crypto AES-128-CTR decryption
+  if (psa_crypto_init() != PSA_SUCCESS) {
+    ESP_LOGE(TAG, "psa_crypto_init failed");
+    return;
+  }
+
+  psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+  psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DECRYPT);
+  psa_set_key_algorithm(&attributes, PSA_ALG_CTR);
+  psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
+  psa_set_key_bits(&attributes, 128);
+
+  psa_key_id_t key_id = 0;
+  psa_status_t status = psa_import_key(&attributes, key, 16, &key_id);
+  if (status != PSA_SUCCESS) {
+    ESP_LOGE(TAG, "psa_import_key failed: %d", (int)status);
+    return;
+  }
+
+  psa_cipher_operation_t op = PSA_CIPHER_OPERATION_INIT;
+  size_t out_len            = 0;
+  size_t finish_len         = 0;
+
+  status = psa_cipher_decrypt_setup(&op, key_id, PSA_ALG_CTR);
+  if (status == PSA_SUCCESS) {
+    status = psa_cipher_set_iv(&op, iv, 16);
+  }
+  if (status == PSA_SUCCESS) {
+    status = psa_cipher_update(&op, data, data_len, data, data_len, &out_len);
+  }
+  if (status == PSA_SUCCESS) {
+    status =
+        psa_cipher_finish(&op, data + out_len, data_len - out_len, &finish_len);
+  }
+  if (status != PSA_SUCCESS) {
+    psa_cipher_abort(&op);
+    ESP_LOGE(TAG, "PSA AES-128-CTR decryption failed: %d", (int)status);
+  }
+  psa_destroy_key(key_id);
+  #endif
 #else
   // Arduino: use bearssl constant time AES-128-CTR
   // copy key and iv to aligned memory (bearssl uses 32bit reads on it)
